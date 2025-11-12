@@ -1,0 +1,41 @@
+--- cauldrond.c	2022-01-01 03:42:24.000000000 -0800
++++ cauldrond_foregrounded.c	2025-11-11 18:25:02.607961205 -0800
+@@ -101,9 +101,6 @@
+  */
+ int main(int argc, char *argv[])
+ {
+-	pid_t pid;
+-	FILE *fp;
+-
+ 	/* Handle parameters
+ 	 */
+ 	if (argc > 1) {
+@@ -127,28 +124,6 @@
+ 			}
+ 		}
+ 
+-		/* Fork
+-		 */
+-		switch (pid = fork()) {
+-			case -1:
+-				perror("fork()");
+-				return EXIT_FAILURE;
+-			case 0:
+-				if (setsid() == -1) {
+-					perror("setsid()");
+-					return EXIT_FAILURE;
+-				}
+-				break;
+-			default:
+-				if ((fp = fopen(PIDFILE, "w")) == NULL) {
+-					perror("fopen(PIDFILE)");
+-					return EXIT_FAILURE;
+-				}
+-				fprintf(fp, "%d\n", (int)pid);
+-				fclose(fp);
+-				return EXIT_SUCCESS;
+-		}
+-
+ 		/* Set user and groud id
+ 		 */
+ 		setgroups(0, NULL);
