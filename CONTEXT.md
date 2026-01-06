@@ -8,15 +8,77 @@ This document grounds AI agents and developers in the architectural decisions, c
 
 ---
 
+## Agent Workflow: Spec Verification Before Code Changes
+
+**CRITICAL: Before making any codebase changes, agents must follow this workflow:**
+
+### 1. Identify Governing Specs
+When a user requests code changes, first identify which specification(s) govern the work:
+- **Epic Spec** (`docs/specs/*_EPIC.md`): Major component or feature
+- **Implementation Spec** (`docs/specs/*_IMPLEMENTATION.md`): Class, module, or cohesive set of functions
+- **Task Spec** (`docs/specs/*_TASK.md`): Single function or method
+- **Test Spec** (`docs/specs/*_TEST.md`): Test suite for existing code
+
+### 2. Present Specs to User for Verification
+Before proceeding, provide your assessment:
+```
+Based on your request, I believe this work is governed by:
+- [Spec Name] (docs/specs/example_spec.md)
+
+This spec covers [brief summary of scope].
+Is this correct, or should I reference a different spec?
+```
+
+### 3. Handle Scope Mismatches
+
+**If no specs exist for the requested work:**
+- Prompt: "No specification found for this work. Options:
+  1. **Override**: Proceed without spec (use with caution)
+  2. **Cancel**: Let me create an appropriate spec first
+  3. **Abort**: Hold off while you think about it"
+
+**If scope doesn't match available spec granularity:**
+
+Examples:
+- User asks to "implement login endpoint" but only Epic spec exists → Suggest creating Implementation or Task spec first
+- User asks to "build the entire API" but only Task specs exist → Suggest Epic spec needed
+- User asks for "scaffolding" without Epic → Suggest Epic spec first
+
+Prompt:
+```
+The requested work scope ([broad/narrow]) doesn't match available specs ([narrow/broad]).
+Options:
+  1. **Create spec**: I can help you create a [right-sized spec type]
+  2. **Override**: Proceed anyway (may lead to inconsistencies)
+  3. **Clarify**: Help me understand which existing spec applies
+```
+
+### 4. Verify Spec Alignment
+Once spec is identified:
+- Confirm scope matches user's request
+- Highlight any constraints or requirements from spec
+- Note if request deviates from spec (propose spec update or override)
+
+### 5. Proceed with Implementation
+Only after user confirms:
+- Follow spec requirements precisely
+- Reference spec in commit messages
+- Update spec if implementation reveals necessary changes
+
+**Exceptions:**
+- Trivial changes (typos, formatting, comments) don't require specs
+- Urgent hotfixes may override with user acknowledgment
+- Exploratory POCs can proceed without specs if marked as temporary
+
+---
+
 ## Project Overview
 
 The VTT Provisioner is a platform for dynamically provisioning Virtual Table Top (VTT) server instances. Authenticated users can create, manage, and access VTT game servers with automatic containerized deployment, routing, and lifecycle management.
 
 ### Target Users
 - **Host Users**: Can create and manage VTT instances
-- **Regular Users**: Can be invited to existing instances
-- **Instance Owners**: The host user who created a specific instance
-
+- **Players**: People joining games hosted on provisioned instances. Should be mutually invisible to our project beyond the URL they see.
 ### Supported VTTs
 - **Cauldron** (MVP): FOSS VTT, no licensing concerns
 - **Foundry VTT** (Post-MVP): Commercial license management required
@@ -39,10 +101,20 @@ Handles user authentication, instance management requests, and orchestrates runt
 **Responsibilities:**
 - User authentication and authorization
 - Instance CRUD operations (create, start, stop, remove)
-- Load VTT abstraction definitions
-- Trigger runtime provisioning
-- Configure networking/routing
-- Manage instance metadata and state
+- **On Instance Creation**:
+  - Load VTT implementation (VTTRuntimeInterface) for requested VTT type
+  - Read what configs/volumes/resources the VTT requires
+  - Prompt user for required configuration values
+  - Translate VTT requirements + user inputs into instance metadata
+  - Pack routing metadata (instance ID, path prefix) for Traefik auto-discovery
+  - Store metadata in DynamoDB with desired state
+- **Instance State Management**:
+  - Expose current instance metadata and state to Controller
+  - Receive observed state reports from Controller (with timestamps)
+  - Update desired state when user requests start/stop/remove
+- **Does NOT**: 
+  - Manage concrete instances
+  - API is metadata-only; Controller executes all infrastructure changes
 
 **Performance Requirements:**
 - Cold start tolerance: Sub-second to low seconds for API responses
@@ -79,24 +151,34 @@ Docker Compose alone does not provide continuous reconciliation of desired vs ac
 
 **Controller Responsibilities:**
 - Act as client of Provisioner API (not direct DB access)
-- Poll desired instance state via API endpoints (what instances should exist, what state they should be in)
+- Poll desired instance state via API endpoints
+  - Receives: instance metadata (ID, VTT type, desired state, config values)
+- **For each instance, load corresponding VTT implementation:**
+  - Reads VTTRuntimeInterface for that VTT type (e.g., Cauldron, Foundry)
+  - Gets: required volumes, environment variables, docker-compose definition, health checks
+- **Execute reconciliation using VTT implementation + instance metadata:**
+  - **Create**: Provision containers with VTT's docker-compose + instance-specific values
+  - **Volumes**: Attach volumes (VTT says "I need X volume", metadata provides instance-specific path/name)
+  - **Config**: Inject environment variables (VTT says "I need Y env var", metadata provides value)
+  - **Networking**: Tag containers for Traefik auto-discovery using routing metadata from API (instance ID, path prefix)
+  - **Start**: Start containers marked as "should be running" but stopped
+  - **Stop**: Stop containers based on:
+    - User request (desired state = stopped)
+    - Timeout exceeded (Controller checks timestamps, makes decision)
+    - Health check failures
+  - **Health Checks**: Monitor per VTT's liveness/readiness definitions
+  - **Restart**: Restart unhealthy containers with simple retry (3 attempts)
+  - **Remove**: Delete containers and volumes for removed instances
 - Query actual state via Docker API
-- **Execute reconciliation actions directly** via Docker:
-  - Create missing containers
-  - Start instances marked as "should be running" but stopped
-  - Stop containers for instances exceeding absolute or inactive timeouts
-  - Restart unhealthy containers (failed live/ready checks) with exponential backoff
-  - Remove containers for deleted instances
 - **Report observed state back to API**: "Instance X, Service Y observed in state Z at time T"
+- **Decision-making**:
+  - Controller owns timeout/lifecycle decisions based on observed timestamps
+  - Controller determines when to stop inactive instances
+  - Controller decides when to mark instances as failed after restart attempts
 - **State reporting behavior**:
   - Reports state changes immediately
   - Once service is running and healthy, backs off reporting
-  - Resumes reporting on failed health checks (live/ready/active)
-  - API uses timestamps to determine timeout-based actions
-- **Decision logic** (based on reported state):
-  - Stop instance if inactive timeout exceeded (no activity since timestamp T)
-  - Mark as failed if restart attempts exhausted
-  - Clean up volumes for long-term stopped instances 
+  - Resumes reporting on failed health checks 
 
 **Implementation Options:**
 1. **Custom Controller Service (MVP Approach)**
@@ -380,7 +462,10 @@ Architectural decisions are not sacred—they're hypotheses to be validated thro
   - Implementation: Define Interface
   - Implementation: Local SAM setup, GW + echo lambdas
   - Task/Test: Instance CRUD
-      - Instance CU should tag deployed instances for Traefik disovery.
+      - Instance Creation should read VTT definition from implementations
+      - Instance metadata should be written to DB
+        - Include enough info for controller to manage mounts, initial user, traefik tagging
+  - Implementation: Automated OpenAPI documentation from GW config
   - Task/Test: Intance Metadata RU
 7. Test Provisioning cauldron instances locally through API
 8. Spec:
