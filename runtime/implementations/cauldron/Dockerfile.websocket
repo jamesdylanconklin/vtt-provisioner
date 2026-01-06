@@ -1,0 +1,67 @@
+# ============================================================================
+# Stage 1: Repository Checkout
+# ============================================================================
+FROM alpine:3.19 AS repo-checkout
+
+# Install git
+RUN apk add --no-cache git
+
+# Clone the Cauldron VTT repository
+RUN git clone https://gitlab.com/hsleisink/cauldron.git /cauldron
+
+
+# ============================================================================
+# Stage 2: WebSocket Server Builder
+# ============================================================================
+FROM alpine:3.19 AS ws-builder
+
+# Install build dependencies
+RUN apk add --no-cache \
+    cmake \
+    make \
+    gcc \
+    g++ \
+    musl-dev \
+    linux-headers \
+    patch
+
+# Copy repository from checkout stage
+COPY --from=repo-checkout /cauldron /cauldron
+
+# Copy the foreground patch
+COPY patches/cauldrond-foreground.patch /tmp/
+
+# Apply the patch to remove forking/daemonization
+WORKDIR /cauldron/extra
+RUN tar -xf cauldrond.tar.gz
+
+WORKDIR /cauldron/extra/cauldrond/src
+
+RUN patch cauldrond.c < /tmp/cauldrond-foreground.patch
+
+# Build the WebSocket server
+WORKDIR /cauldron/extra/cauldrond
+RUN mkdir -p build && \
+    cd build && \
+    cmake .. && \
+    make
+
+# ============================================================================
+# Stage 3: WebSocket Server Runtime
+# ============================================================================
+FROM alpine:3.19 AS ws-runtime
+
+# Install runtime dependencies (if any)
+RUN apk add --no-cache libstdc++
+
+# Copy compiled binary from builder
+COPY --from=ws-builder /cauldron/extra/cauldrond/build/cauldrond /usr/local/bin/
+
+# Set default port (can be overridden via environment variable)
+ENV WS_PORT=2001
+
+# Expose the WebSocket port
+EXPOSE ${WS_PORT}
+
+# Run the WebSocket server in foreground
+CMD ["cauldrond"]
