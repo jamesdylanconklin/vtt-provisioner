@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y \
     libpng-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    patch \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install \
     pdo_mysql \
@@ -32,6 +33,14 @@ RUN apt-get update && apt-get install -y \
 
 # Copy application files from repo
 COPY --from=repo-checkout /cauldron /var/www/cauldron
+
+# Apply local runtime patch for websocket protocol selection.
+COPY patches/websocket-scheme-from-page.patch /tmp/websocket-scheme-from-page.patch
+RUN patch -p1 -d /var/www/cauldron < /tmp/websocket-scheme-from-page.patch
+
+# Overlay vendored default config files from runtime-owned files.
+COPY overlays/settings/banshee.conf /var/www/cauldron/settings/banshee.conf
+COPY overlays/settings/cauldron.conf /var/www/cauldron/settings/cauldron.conf
 
 # Configure Apache document root
 ENV APACHE_DOCUMENT_ROOT=/var/www/cauldron/public
