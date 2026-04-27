@@ -1,0 +1,12 @@
+--- public/index.php	2025-11-11 15:18:35.516165365 -0800
++++ public/index.php	2026-04-27 16:36:27.985535041 -0700
+@@ -88,7 +88,8 @@
+ 
+ 		/* Unsecured connection
+ 		 */
+-		if (($_SERVER["HTTPS"] != "on") && ($_SERVER["HTTP_SCHEME"] != "https")) {
++		$is_https = (($_SERVER["HTTPS"] ?? "") === "on") || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
++		if (!$is_https && ($_SERVER["HTTP_SCHEME"] ?? "http") !== "https") {
+ 			$pages = array(LOGIN_MODULE, "register", "password");
+ 			if (in_array($_page->module, $pages) || (substr($_page->module, 0, 5) == "vault")) {
+ 				$_view->add_system_warning("Warning, the connection you are using is not secure!");

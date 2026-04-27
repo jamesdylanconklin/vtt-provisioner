@@ -1,0 +1,15 @@
+--- libraries/banshee/core/banshee.php	2025-11-11 15:18:35.456666871 -0800
++++ libraries/banshee/core/banshee.php	2026-04-27 16:36:27.985535041 -0700
+@@ -433,8 +433,10 @@
+ 		$_SERVER["HTTP_SCHEME"] = "http";
+ 	}
+ 
+-	if (isset($_SERVER["HTTPS"]) == false) {
+-		$_SERVER["HTTP_SCHEME"] = "off";
++	if ((($_SERVER["HTTPS"] ?? "") !== "on") && (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") !== "https")) {
++		$_SERVER["HTTP_SCHEME"] = "http";
++	} else {
++		$_SERVER["HTTP_SCHEME"] = "https";
+ 	}
+ 
+ 	/* PHP warning prevention

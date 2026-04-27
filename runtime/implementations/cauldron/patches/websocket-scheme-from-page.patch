@@ -1,5 +1,5 @@
---- a/public/js/adventure.js
-+++ b/public/js/adventure.js
+--- public/js/adventure.js
++++ public/js/adventure.js
 @@ -3523,8 +3523,10 @@
  	}
  

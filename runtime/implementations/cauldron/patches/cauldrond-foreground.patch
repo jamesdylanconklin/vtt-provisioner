@@ -1,5 +1,5 @@
---- cauldrond.c	2022-01-01 03:42:24.000000000 -0800
-+++ cauldrond_foregrounded.c	2025-11-11 18:25:02.607961205 -0800
+--- extra/cauldrond/src/cauldrond.c	2022-01-01 03:42:24.000000000 -0800
++++ extra/cauldrond/src/cauldrond.c	2025-11-11 18:25:02.607961205 -0800
 @@ -101,9 +101,6 @@
   */
  int main(int argc, char *argv[])

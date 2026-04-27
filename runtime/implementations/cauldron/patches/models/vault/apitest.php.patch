@@ -1,0 +1,12 @@
+--- models/vault/apitest.php	2025-11-11 15:18:35.465184210 -0800
++++ models/vault/apitest.php	2026-04-27 16:36:27.985535041 -0700
+@@ -67,7 +67,8 @@
+ 				return false;
+ 			}
+ 
+-			if ($_SERVER["HTTPS"] == "on") {
++			$is_https = (($_SERVER["HTTPS"] ?? "") === "on") || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
++			if ($is_https) {
+ 				$http = new \Banshee\Protocol\HTTPS($_SERVER["HTTP_HOST"]);
+ 			} else {
+ 				$http = new \Banshee\Protocol\HTTP($_SERVER["HTTP_HOST"]);
