@@ -38,13 +38,15 @@ RUN apt-get update && apt-get install -y \
 COPY --from=repo-checkout /cauldron /var/www/cauldron
 
 # Overlay vendored default config files from runtime-owned files.
-COPY /runtime/implementations/cauldron/overlays/settings/banshee.conf /var/www/cauldron/settings/banshee.conf.template
-COPY /runtime/implementations/cauldron/overlays/settings/cauldron.conf /var/www/cauldron/settings/cauldron.conf
-COPY /runtime/implementations/cauldron/patches /var/www/cauldron/patches/
+COPY overlays/settings/banshee.conf /var/www/cauldron/settings/banshee.conf.template
+COPY overlays/settings/cauldron.conf /var/www/cauldron/settings/cauldron.conf
+COPY patches /var/www/cauldron/patches/
 
 WORKDIR /var/www/cauldron
 
-RUN for patch in $(find patches/ -name "*.patch"); do echo $patch >> /tmp/report.txt; patch -p0 < "$patch"; done
+# Apply php patches - allow accepting forwarded HTTPS
+# Apply js patches - switch between ess and ws sockets.
+RUN for patch in $(find patches/ -name "*.patch" | grep -E ".js|.php"); do echo "Applying patch: $patch"; patch -p0 < "$patch"; done
 
 # Configure Apache document root
 # Consider making this part of overlay steps.

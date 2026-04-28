@@ -29,7 +29,7 @@ RUN apk add --no-cache \
 COPY --from=repo-checkout /cauldron /cauldron
 
 # Copy the foreground patch
-COPY runtime/implementations/cauldron/patches/extra/cauldrond/src/cauldron.c.patch /tmp/
+COPY patches/extra/cauldrond/src/cauldron.c.patch /tmp/
 
 # Apply the patch to remove forking/daemonization
 WORKDIR /cauldron/extra
