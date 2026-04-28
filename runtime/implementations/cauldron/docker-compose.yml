@@ -1,6 +1,28 @@
 version: '3.8'
 
 services:
+  # Cauldron VTT Database (private to internal network)
+  cauldron-db:
+    image: mariadb:10.11
+    container_name: cauldron-db
+    environment:
+      - MARIADB_DATABASE=${CAULDRON_DB_NAME}
+      - MARIADB_USER=${CAULDRON_DB_USER}
+      - MARIADB_PASSWORD=${CAULDRON_DB_PASSWORD}
+      - MARIADB_ROOT_PASSWORD=${CAULDRON_DB_ROOT_PASSWORD}
+    volumes:
+      - cauldron-db-data:/var/lib/mysql
+      - ../../../cauldron/database/mysql.sql:/docker-entrypoint-initdb.d/10-cauldron.sql:ro
+    networks:
+      - cauldron-network
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -u$$MARIADB_USER -p$$MARIADB_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
   # Cauldron VTT Web Application
   cauldron-web:
     build:
@@ -14,15 +36,30 @@ services:
       - "${CAULDRON_WEB_HTTPS_PORT}:443"
     environment:
       # Add any environment variables the web app needs
+      - CAULDRON_DB_HOST=cauldron-db
+      - CAULDRON_DB_NAME=${CAULDRON_DB_NAME}
+      - CAULDRON_DB_USER=${CAULDRON_DB_USER}
+      - CAULDRON_DB_PASSWORD=${CAULDRON_DB_PASSWORD}
       - WS_SERVER_HOST=cauldron-websocket
       - WS_SERVER_PORT=2001
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        envsubst '$${CAULDRON_DB_HOST} $${CAULDRON_DB_NAME} $${CAULDRON_DB_USER} $${CAULDRON_DB_PASSWORD}' \
+          < /var/www/cauldron/settings/banshee.conf.template \
+          > /var/www/cauldron/settings/banshee.conf
+        exec apache2-foreground
     volumes:
       # Optional: mount config or data directories if needed
       - cauldron-data:/var/www/cauldron/data
     networks:
       - cauldron-network
     depends_on:
-      - cauldron-websocket
+      cauldron-db:
+        condition: service_healthy
+      cauldron-websocket:
+        condition: service_started
     restart: unless-stopped
 
   # Cauldron VTT WebSocket Server
@@ -47,3 +84,4 @@ networks:
 
 volumes:
   cauldron-data:
+  cauldron-db-data:

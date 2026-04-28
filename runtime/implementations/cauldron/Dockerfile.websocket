@@ -29,18 +29,17 @@ RUN apk add --no-cache \
 COPY --from=repo-checkout /cauldron /cauldron
 
 # Copy the foreground patch
-COPY patches/cauldrond-foreground.patch /tmp/
+COPY runtime/implementations/cauldron/patches/extra/cauldrond/src/cauldron.c.patch /tmp/
 
 # Apply the patch to remove forking/daemonization
 WORKDIR /cauldron/extra
 RUN tar -xf cauldrond.tar.gz
 
-WORKDIR /cauldron/extra/cauldrond/src
 
-RUN patch cauldrond.c < /tmp/cauldrond-foreground.patch
+WORKDIR /cauldron/extra/cauldrond
+RUN patch src/cauldrond.c < /tmp/cauldron.c.patch
 
 # Build the WebSocket server
-WORKDIR /cauldron/extra/cauldrond
 RUN mkdir -p build && \
     cd build && \
     cmake .. && \
