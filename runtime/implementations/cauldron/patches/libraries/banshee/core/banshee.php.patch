@@ -1,5 +1,5 @@
---- libraries/banshee/core/banshee.php	2025-11-11 15:18:35.456666871 -0800
-+++ libraries/banshee/core/banshee.php	2026-04-27 16:36:27.985535041 -0700
+--- libraries/banshee/core/banshee.php
++++ libraries/banshee/core/banshee.php
 @@ -433,8 +433,10 @@
  		$_SERVER["HTTP_SCHEME"] = "http";
  	}

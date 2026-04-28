@@ -1,5 +1,5 @@
---- libraries/banshee/core/session.php	2025-11-11 15:18:35.456935529 -0800
-+++ libraries/banshee/core/session.php	2026-04-27 16:36:27.985535041 -0700
+--- libraries/banshee/core/session.php
++++ libraries/banshee/core/session.php
 @@ -62,7 +62,8 @@
  
  			/* Don't write secure session cookie via HTTP

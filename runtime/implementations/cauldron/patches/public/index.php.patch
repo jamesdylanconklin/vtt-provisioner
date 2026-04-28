@@ -1,5 +1,5 @@
---- public/index.php	2025-11-11 15:18:35.516165365 -0800
-+++ public/index.php	2026-04-27 16:36:27.985535041 -0700
+--- public/index.php
++++ public/index.php
 @@ -88,7 +88,8 @@
  
  		/* Unsecured connection

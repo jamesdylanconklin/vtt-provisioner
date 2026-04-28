@@ -1,5 +1,5 @@
---- libraries/banshee/core/page.php	2025-11-11 15:18:35.456935529 -0800
-+++ libraries/banshee/core/page.php	2026-04-27 16:36:27.985535041 -0700
+--- libraries/banshee/core/page.php
++++ libraries/banshee/core/page.php
 @@ -44,7 +44,7 @@
  			if ($this->user->session->denied) {
  				$this->module = ERROR_MODULE;
